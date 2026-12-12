@@ -1,0 +1,469 @@
+[
+    {
+        "id": "tab_bcm2_plc",
+        "type": "tab",
+        "label": "CLP BCM2",
+        "disabled": false,
+        "info": "Fluxo de integração com o CLP BCM via ler_clp.py (--json)."
+    },
+    {
+        "id": "cmt_bcm2_info",
+        "type": "comment",
+        "z": "tab_bcm2_plc",
+        "name": "Como usar: ajuste o caminho do python.exe e envie os parâmetros no msg.",
+        "info": "Importar via Menu -> Import -> Select a file to import.\n\nComando configurado:\nC:\\Users\\raulb\\AppData\\Local\\Programs\\Python\\Python313\\python.exe \"E:\\Curso Elipse\\BCM2_MasterSlave\\ler_clp.py\"\n\nSe o Node-RED rodar em outro computador ou Python estiver no PATH, troque o executável por apenas: python.\n\nParâmetros opcionais no msg: ip, port, id, protocol (tcp/udp), type, addr, count, values, timeout, retries.",
+        "x": 450,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "inj_read_words",
+        "type": "inject",
+        "z": "tab_bcm2_plc",
+        "name": "Ler 0x9528 (4 Words)",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 150,
+        "y": 120,
+        "wires": [
+            [
+                "fn_build_read"
+            ]
+        ]
+    },
+    {
+        "id": "fn_build_read",
+        "type": "function",
+        "z": "tab_bcm2_plc",
+        "name": "Montar args Leitura",
+        "func": "if (msg.payload && typeof msg.payload === \"object\" && !Array.isArray(msg.payload)) {\n    Object.assign(msg, msg.payload);\n}\n\nconst ip = msg.ip || \"10.128.19.233\";\nconst port = msg.port || 501;\nconst id = msg.id || 1;\nconst protocol = (msg.protocol || \"tcp\").toLowerCase();\nconst type = msg.type || \"words\";\nconst addr = msg.addr || \"0x9528\";\nconst count = msg.count || 4;\nconst timeout = msg.timeout || 2;\nconst retries = msg.retries || 2;\n\nconst udp = protocol === \"udp\" ? \" --udp\" : \"\";\nmsg.payload = `--ip ${ip} --port ${port} --id ${id}${udp} --type ${type} --addr ${addr} --count ${count} --timeout ${timeout} --retries ${retries} --json`;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 120,
+        "wires": [
+            [
+                "exec_read_clp"
+            ]
+        ]
+    },
+    {
+        "id": "exec_read_clp",
+        "type": "exec",
+        "z": "tab_bcm2_plc",
+        "command": "C:\\Users\\raulb\\AppData\\Local\\Programs\\Python\\Python313\\python.exe \"E:\\Curso Elipse\\BCM2_MasterSlave\\ler_clp.py\"",
+        "addpay": "payload",
+        "append": "",
+        "useSpawn": "false",
+        "timer": "5",
+        "winHide": true,
+        "oldrc": false,
+        "name": "ler_clp.py (Leitura)",
+        "x": 600,
+        "y": 120,
+        "wires": [
+            [
+                "json_parse_read"
+            ],
+            [
+                "dbg_read_stderr"
+            ],
+            []
+        ]
+    },
+    {
+        "id": "json_parse_read",
+        "type": "json",
+        "z": "tab_bcm2_plc",
+        "name": "Parse JSON",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 800,
+        "y": 100,
+        "wires": [
+            [
+                "sw_read_ok"
+            ]
+        ]
+    },
+    {
+        "id": "sw_read_ok",
+        "type": "switch",
+        "z": "tab_bcm2_plc",
+        "name": "ok == true?",
+        "property": "payload.ok",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "true"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 2,
+        "x": 970,
+        "y": 100,
+        "wires": [
+            [
+                "fn_extract_values"
+            ],
+            [
+                "dbg_read_error"
+            ]
+        ]
+    },
+    {
+        "id": "fn_extract_values",
+        "type": "function",
+        "z": "tab_bcm2_plc",
+        "name": "Extrair valores",
+        "func": "msg.raw = msg.payload;\nmsg.payload = msg.payload.results[0].values;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1160,
+        "y": 80,
+        "wires": [
+            [
+                "dbg_read_values"
+            ]
+        ]
+    },
+    {
+        "id": "dbg_read_values",
+        "type": "debug",
+        "z": "tab_bcm2_plc",
+        "name": "Valores Lidos",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1360,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "dbg_read_error",
+        "type": "debug",
+        "z": "tab_bcm2_plc",
+        "name": "Erro Leitura CLP",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.error",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1170,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "dbg_read_stderr",
+        "type": "debug",
+        "z": "tab_bcm2_plc",
+        "name": "Stderr Leitura",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 810,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "inj_write_word",
+        "type": "inject",
+        "z": "tab_bcm2_plc",
+        "name": "Escrever 500 em 0x9528",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "500",
+        "payloadType": "num",
+        "x": 160,
+        "y": 260,
+        "wires": [
+            [
+                "fn_build_write"
+            ]
+        ]
+    },
+    {
+        "id": "fn_build_write",
+        "type": "function",
+        "z": "tab_bcm2_plc",
+        "name": "Montar args Escrita",
+        "func": "if (msg.payload && typeof msg.payload === \"object\" && !Array.isArray(msg.payload)) {\n    Object.assign(msg, msg.payload);\n}\n\nconst ip = msg.ip || \"10.128.19.233\";\nconst port = msg.port || 501;\nconst id = msg.id || 1;\nconst protocol = (msg.protocol || \"tcp\").toLowerCase();\nconst type = msg.type || \"word\";\nconst addr = msg.addr || \"0x9528\";\nconst timeout = msg.timeout || 2;\nconst retries = msg.retries || 2;\nconst rawValues = msg.values !== undefined ? msg.values : msg.payload;\nconst values = Array.isArray(rawValues) ? rawValues.join(\" \") : String(rawValues);\n\nif (values.trim() === \"\") {\n    node.warn(\"Informe o valor em msg.values ou msg.payload.\");\n    return null;\n}\n\nconst udp = protocol === \"udp\" ? \" --udp\" : \"\";\nmsg.payload = `--ip ${ip} --port ${port} --id ${id}${udp} --write --type ${type} --addr ${addr} --values ${values} --timeout ${timeout} --retries ${retries} --json`;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 380,
+        "y": 260,
+        "wires": [
+            [
+                "exec_write_clp"
+            ]
+        ]
+    },
+    {
+        "id": "exec_write_clp",
+        "type": "exec",
+        "z": "tab_bcm2_plc",
+        "command": "C:\\Users\\raulb\\AppData\\Local\\Programs\\Python\\Python313\\python.exe \"E:\\Curso Elipse\\BCM2_MasterSlave\\ler_clp.py\"",
+        "addpay": "payload",
+        "append": "",
+        "useSpawn": "false",
+        "timer": "5",
+        "winHide": true,
+        "oldrc": false,
+        "name": "ler_clp.py (Escrita)",
+        "x": 600,
+        "y": 260,
+        "wires": [
+            [
+                "json_parse_write"
+            ],
+            [
+                "dbg_write_stderr"
+            ],
+            []
+        ]
+    },
+    {
+        "id": "json_parse_write",
+        "type": "json",
+        "z": "tab_bcm2_plc",
+        "name": "Parse JSON",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 800,
+        "y": 240,
+        "wires": [
+            [
+                "sw_write_ok"
+            ]
+        ]
+    },
+    {
+        "id": "sw_write_ok",
+        "type": "switch",
+        "z": "tab_bcm2_plc",
+        "name": "ok == true?",
+        "property": "payload.ok",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "true"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 2,
+        "x": 970,
+        "y": 240,
+        "wires": [
+            [
+                "dbg_write_ok"
+            ],
+            [
+                "dbg_write_error"
+            ]
+        ]
+    },
+    {
+        "id": "dbg_write_ok",
+        "type": "debug",
+        "z": "tab_bcm2_plc",
+        "name": "Escrita OK",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.results[0]",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1160,
+        "y": 220,
+        "wires": []
+    },
+    {
+        "id": "dbg_write_error",
+        "type": "debug",
+        "z": "tab_bcm2_plc",
+        "name": "Erro Escrita CLP",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.error",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1170,
+        "y": 280,
+        "wires": []
+    },
+    {
+        "id": "dbg_write_stderr",
+        "type": "debug",
+        "z": "tab_bcm2_plc",
+        "name": "Stderr Escrita",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 810,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "inj_sync_clock",
+        "type": "inject",
+        "z": "tab_bcm2_plc",
+        "name": "Sincronizar Relógio CLP",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 160,
+        "y": 380,
+        "wires": [
+            [
+                "fn_build_clock"
+            ]
+        ]
+    },
+    {
+        "id": "fn_build_clock",
+        "type": "function",
+        "z": "tab_bcm2_plc",
+        "name": "Montar args Relogio",
+        "func": "if (msg.payload && typeof msg.payload === \"object\" && !Array.isArray(msg.payload)) {\n    Object.assign(msg, msg.payload);\n}\n\nconst ip = msg.ip || \"10.128.19.233\";\nconst port = msg.port || 501;\nconst id = msg.id || 1;\nconst protocol = (msg.protocol || \"tcp\").toLowerCase();\nconst timeout = msg.timeout || 2;\nconst retries = msg.retries || 2;\nconst udp = protocol === \"udp\" ? \" --udp\" : \"\";\n\nmsg.payload = `--ip ${ip} --port ${port} --id ${id}${udp} --write --type clock --timeout ${timeout} --retries ${retries} --json`;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 300,
+        "y": 380,
+        "wires": [
+            [
+                "exec_sync_clock"
+            ]
+        ]
+    },
+    {
+        "id": "exec_sync_clock",
+        "type": "exec",
+        "z": "tab_bcm2_plc",
+        "command": "C:\\Users\\raulb\\AppData\\Local\\Programs\\Python\\Python313\\python.exe \"E:\\Curso Elipse\\BCM2_MasterSlave\\ler_clp.py\"",
+        "addpay": "payload",
+        "append": "",
+        "useSpawn": "false",
+        "timer": "5",
+        "winHide": true,
+        "oldrc": false,
+        "name": "ler_clp.py (Relógio)",
+        "x": 420,
+        "y": 380,
+        "wires": [
+            [
+                "json_parse_clock"
+            ],
+            [],
+            []
+        ]
+    },
+    {
+        "id": "json_parse_clock",
+        "type": "json",
+        "z": "tab_bcm2_plc",
+        "name": "Parse JSON",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 640,
+        "y": 380,
+        "wires": [
+            [
+                "dbg_clock_result"
+            ]
+        ]
+    },
+    {
+        "id": "dbg_clock_result",
+        "type": "debug",
+        "z": "tab_bcm2_plc",
+        "name": "Resultado Relógio",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 850,
+        "y": 380,
+        "wires": []
+    }
+]

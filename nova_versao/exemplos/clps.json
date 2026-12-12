@@ -1,0 +1,110 @@
+{
+  "observacao": "Inventario de exemplo para planta com varios CLPs. Copie, ajuste IP/porta/ID reais e use nos lacos do README. O campo udp indica transporte UDP (false = TCP).",
+  "clps": [
+    {
+      "nome": "ETA 1 - Mestre",
+      "ip": "10.128.19.231",
+      "port": 501,
+      "id": 1,
+      "udp": false
+    },
+    {
+      "nome": "ETA 1 - Escravo",
+      "ip": "10.128.19.232",
+      "port": 501,
+      "id": 2,
+      "udp": false
+    },
+    {
+      "nome": "Elevatoria 1",
+      "ip": "10.128.19.233",
+      "port": 502,
+      "id": 3,
+      "udp": false
+    },
+    {
+      "nome": "ETA 2",
+      "ip": "10.128.19.234",
+      "port": 501,
+      "id": 1,
+      "udp": false
+    },
+    {
+      "nome": "Poco 1",
+      "ip": "10.128.19.235",
+      "port": 501,
+      "id": 4,
+      "udp": false
+    },
+    {
+      "nome": "Poco 2",
+      "ip": "10.128.19.236",
+      "port": 501,
+      "id": 5,
+      "udp": false
+    },
+    {
+      "nome": "Reservatorio 1",
+      "ip": "10.128.19.237",
+      "port": 501,
+      "id": 6,
+      "udp": false
+    },
+    {
+      "nome": "Reservatorio 2",
+      "ip": "10.128.19.238",
+      "port": 502,
+      "id": 7,
+      "udp": true
+    },
+    {
+      "nome": "EEB 1",
+      "ip": "10.128.19.239",
+      "port": 501,
+      "id": 8,
+      "udp": false
+    },
+    {
+      "nome": "EEB 2",
+      "ip": "10.128.19.240",
+      "port": 501,
+      "id": 9,
+      "udp": false
+    },
+    {
+      "nome": "ETA 3",
+      "ip": "10.128.19.241",
+      "port": 501,
+      "id": 10,
+      "udp": false
+    },
+    {
+      "nome": "ETA 4",
+      "ip": "10.128.19.242",
+      "port": 501,
+      "id": 11,
+      "udp": false
+    },
+    {
+      "nome": "Elevatoria 2",
+      "ip": "10.128.19.243",
+      "port": 501,
+      "id": 12,
+      "udp": false
+    },
+    {
+      "nome": "Elevatoria 3",
+      "ip": "10.128.19.244",
+      "port": 501,
+      "id": 13,
+      "udp": false
+    },
+    {
+      "nome": "Poco 3",
+      "ip": "10.128.19.245",
+      "port": 501,
+      "id": 15,
+      "udp": false
+    }
+  ]
+}

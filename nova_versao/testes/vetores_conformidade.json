@@ -1,0 +1,90 @@
+{
+  "versao": 1,
+  "descricao": "Vetores dourados compartilhados entre os testes Node.js e Python. Não altere sem regerar as duas suítes.",
+  "crc16": [
+    { "dados_hex": "313233343536373839", "esperado": "4B37" },
+    { "dados_hex": "", "esperado": "FFFF" },
+    { "dados_hex": "00010203", "esperado": "8510" },
+    { "dados_hex": "FF", "esperado": "00FF" }
+  ],
+  "quadros": [
+    {
+      "nome": "read_word_plc1_0x9528",
+      "funcao": 3,
+      "plc": 1,
+      "addr": 38184,
+      "addr_size": 2,
+      "include_addr": true,
+      "extra_hex": "",
+      "length_override": null,
+      "quadro_hex": "056404030128958FCF"
+    },
+    {
+      "nome": "read_char_len3_plc1_0x1234",
+      "funcao": 2,
+      "plc": 1,
+      "addr": 4660,
+      "addr_size": 2,
+      "include_addr": true,
+      "extra_hex": "",
+      "length_override": 3,
+      "quadro_hex": "05640302013412C691"
+    },
+    {
+      "nome": "write_port_plc1_port7_val0F",
+      "funcao": 17,
+      "plc": 1,
+      "addr": 7,
+      "addr_size": 1,
+      "include_addr": true,
+      "extra_hex": "0F",
+      "length_override": null,
+      "quadro_hex": "0564041101070F16EC"
+    },
+    {
+      "nome": "read_ram_248B_plc1_0x1000",
+      "funcao": 5,
+      "plc": 1,
+      "addr": 4096,
+      "addr_size": 2,
+      "include_addr": true,
+      "extra_hex": "F8",
+      "length_override": null,
+      "quadro_hex": "05640505010010F8E5BE"
+    },
+    {
+      "nome": "write_word_plc1_0x9528_500",
+      "funcao": 19,
+      "plc": 1,
+      "addr": 38184,
+      "addr_size": 2,
+      "include_addr": true,
+      "extra_hex": "F401",
+      "length_override": null,
+      "quadro_hex": "05640613012895F401A1F4"
+    },
+    {
+      "nome": "sync_clock_2026_12_12",
+      "funcao": 28,
+      "plc": 1,
+      "addr": 0,
+      "addr_size": 2,
+      "include_addr": false,
+      "extra_hex": "1A0C0C00000006",
+      "length_override": null,
+      "quadro_hex": "0564091C011A0C0C0000000678F2"
+    }
+  ],
+  "soe": [
+    {
+      "iso": "2026-12-12T00:00:00.000Z",
+      "low": 45568,
+      "high": 13937
+    },
+    {
+      "iso": "1998-01-01T00:00:00.000Z",
+      "low": 0,
+      "high": 0
+    }
+  ]
+}

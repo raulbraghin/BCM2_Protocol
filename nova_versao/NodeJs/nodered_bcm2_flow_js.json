@@ -1,0 +1,715 @@
+[
+    {
+        "id": "js_bcm2_tab",
+        "type": "tab",
+        "label": "CLP BCM2 (Node.js)",
+        "disabled": false,
+        "info": "Fluxo de integração com o CLP BCM via ler_clp.js. Os argumentos são validados no nó de função antes de chegar ao exec (spawn sem shell)."
+    },
+    {
+        "id": "js_bcm2_comentario",
+        "type": "comment",
+        "z": "js_bcm2_tab",
+        "name": "Ajuste o caminho do executável/script antes do deploy",
+        "info": "Importar via Menu -> Import -> Select a file to import.\n\nComando configurado:\nnode \"D:\\GitHub\\BCM2_Protocol\\nova_versao\\NodeJs\\ler_clp.js\"\n\nSe o Node-RED estiver em outro computador, ajuste o caminho absoluto do script.\nO nó exec usa useSpawn=true (sem shell). Ainda assim, NUNCA ligue um inject/HTTP-in\ndiretamente ao exec: passe sempre pelo nó de validação.\n\nParâmetros aceitos no msg (ou em msg.payload como objeto):\nip, port, id, protocol (tcp/udp), type, addr, count, values, timeout, retries.\n\nO fluxo envia --redact: os debug nodes não mostram IP/porta.",
+        "x": 500,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "js_bcm2_catch",
+        "type": "catch",
+        "z": "js_bcm2_tab",
+        "name": "Erro não tratado",
+        "scope": [],
+        "uncaught": true,
+        "x": 320,
+        "y": 620,
+        "wires": [
+            [
+                "js_bcm2_debug_catch"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_debug_catch",
+        "type": "debug",
+        "z": "js_bcm2_tab",
+        "name": "Erro no fluxo (catch)",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 540,
+        "y": 620,
+        "wires": []
+    },
+    {
+        "id": "js_bcm2_inj_read",
+        "type": "inject",
+        "z": "js_bcm2_tab",
+        "name": "Ler 0x9528 (4 Words)",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 170,
+        "y": 120,
+        "wires": [
+            [
+                "js_bcm2_fn_read"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_fn_read",
+        "type": "function",
+        "z": "js_bcm2_tab",
+        "name": "Validar + montar leitura",
+        "func": "\n// ---- Validação estrita (não remova: protege contra injeção de argumentos) ----\nconst entrada = (msg.payload && typeof msg.payload === \"object\" && !Array.isArray(msg.payload))\n    ? msg.payload\n    : {};\nconst pegar = (chave, padrao) => {\n    if (entrada[chave] !== undefined) return entrada[chave];\n    if (msg[chave] !== undefined) return msg[chave];\n    return padrao;\n};\nconst texto = (valor) => String(valor).trim();\nconst inteiro = (valor, minimo, maximo) => {\n    const t = texto(valor);\n    if (!/^-?\\d+$/.test(t)) return null;\n    const n = Number(t);\n    return (Number.isInteger(n) && n >= minimo && n <= maximo) ? n : null;\n};\n\nconst ip = texto(pegar(\"ip\", \"10.128.19.233\"));\nif (!/^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(ip) || ip.split(\".\").some((p) => Number(p) > 255)) {\n    node.warn(\"IP inválido. Use IPv4 numérico (ex.: 10.128.19.233).\");\n    return null;\n}\nconst porta = inteiro(pegar(\"port\", 501), 1, 65535);\nconst id = inteiro(pegar(\"id\", 1), 1, 126);\nconst protocolo = texto(pegar(\"protocol\", \"tcp\")).toLowerCase();\nif (![\"tcp\", \"udp\"].includes(protocolo)) {\n    node.warn(\"protocol deve ser tcp ou udp.\");\n    return null;\n}\nconst tipos = [\"word\", \"words\", \"bytes\", \"char\", \"port\", \"eeprom\", \"isi\"];\nconst tipo = texto(pegar(\"type\", \"words\"));\nif (!tipos.includes(tipo)) {\n    node.warn(\"type inválido.\");\n    return null;\n}\nconst endereco = texto(pegar(\"addr\", \"0x9528\"));\nif (!/^(?:0x[0-9a-fA-F]{1,4}|\\d{1,5})$/.test(endereco)) {\n    node.warn(\"addr inválido (use decimal ou 0x...).\");\n    return null;\n}\nconst addrNum = endereco.toLowerCase().startsWith(\"0x\")\n    ? parseInt(endereco.slice(2), 16)\n    : parseInt(endereco, 10);\nif (!Number.isInteger(addrNum) || addrNum < 0 || addrNum > 65535 || (tipo === \"port\" && addrNum > 255)) {\n    node.warn(\"addr fora da faixa permitida.\");\n    return null;\n}\nconst maxCount = { words: 124, bytes: 248, eeprom: 248, isi: 248 }[tipo] || 1;\nconst count = inteiro(pegar(\"count\", tipo === \"words\" ? 4 : 1), 1, maxCount);\nconst timeout = Number(texto(pegar(\"timeout\", 2)));\nconst retries = inteiro(pegar(\"retries\", 2), 0, 10);\nif (porta === null || id === null || count === null || retries === null\n    || !Number.isFinite(timeout) || timeout < 0.1 || timeout > 60) {\n    node.warn(\"port/id/count/timeout/retries inválidos.\");\n    return null;\n}\nconst argsBase = [\n    \"--ip\", ip, \"--port\", String(porta), \"--id\", String(id),\n    \"--type\", tipo, \"--addr\", endereco, \"--count\", String(count),\n    \"--timeout\", String(timeout), \"--retries\", String(retries),\n    \"--json\", \"--redact\",\n];\nif (protocolo === \"udp\") {\n    argsBase.push(\"--udp\");\n}\n\nmsg.payload = argsBase.join(\" \");\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 120,
+        "wires": [
+            [
+                "js_bcm2_exec_read"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_exec_read",
+        "type": "exec",
+        "z": "js_bcm2_tab",
+        "command": "node \"D:\\GitHub\\BCM2_Protocol\\nova_versao\\NodeJs\\ler_clp.js\"",
+        "addpay": "payload",
+        "append": "",
+        "useSpawn": "true",
+        "timer": "30",
+        "winHide": true,
+        "oldrc": false,
+        "name": "ler_clp.js (Leitura)",
+        "x": 700,
+        "y": 120,
+        "wires": [
+            [
+                "js_bcm2_json_read"
+            ],
+            [
+                "js_bcm2_debug_read_stderr"
+            ],
+            [
+                "js_bcm2_sw_read_rc"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_json_read",
+        "type": "json",
+        "z": "js_bcm2_tab",
+        "name": "Parse JSON",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 900,
+        "y": 100,
+        "wires": [
+            [
+                "js_bcm2_sw_read_ok"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_sw_read_ok",
+        "type": "switch",
+        "z": "js_bcm2_tab",
+        "name": "ok == true?",
+        "property": "payload.ok",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "true"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": true,
+        "repair": false,
+        "outputs": 2,
+        "x": 1080,
+        "y": 100,
+        "wires": [
+            [
+                "js_bcm2_fn_read_extract"
+            ],
+            [
+                "js_bcm2_debug_read_error"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_fn_read_extract",
+        "type": "function",
+        "z": "js_bcm2_tab",
+        "name": "Extrair valores",
+        "func": "if (!msg.payload || !Array.isArray(msg.payload.results) || msg.payload.results.length === 0) {\n    node.warn(\"Resposta sem results.\");\n    return null;\n}\nmsg.raw = msg.payload;\nmsg.payload = msg.payload.results[0].values;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 1280,
+        "y": 80,
+        "wires": [
+            [
+                "js_bcm2_debug_read_values"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_debug_read_values",
+        "type": "debug",
+        "z": "js_bcm2_tab",
+        "name": "Valores Lidos",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 1480,
+        "y": 80,
+        "wires": []
+    },
+    {
+        "id": "js_bcm2_debug_read_error",
+        "type": "debug",
+        "z": "js_bcm2_tab",
+        "name": "Erro Leitura CLP",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.error",
+        "targetType": "msg",
+        "x": 1290,
+        "y": 140,
+        "wires": []
+    },
+    {
+        "id": "js_bcm2_debug_read_stderr",
+        "type": "debug",
+        "z": "js_bcm2_tab",
+        "name": "Stderr Leitura",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 910,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "js_bcm2_sw_read_rc",
+        "type": "switch",
+        "z": "js_bcm2_tab",
+        "name": "exit code",
+        "property": "payload",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "0"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": false,
+        "repair": false,
+        "outputs": 2,
+        "x": 900,
+        "y": 200,
+        "wires": [
+            [
+                "js_bcm2_debug_read_rc_ok"
+            ],
+            [
+                "js_bcm2_debug_read_rc_err"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_debug_read_rc_ok",
+        "type": "debug",
+        "z": "js_bcm2_tab",
+        "name": "Leitura rc=0",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 1110,
+        "y": 190,
+        "wires": []
+    },
+    {
+        "id": "js_bcm2_debug_read_rc_err",
+        "type": "debug",
+        "z": "js_bcm2_tab",
+        "name": "Leitura rc != 0",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 1110,
+        "y": 230,
+        "wires": []
+    },
+    {
+        "id": "js_bcm2_inj_write",
+        "type": "inject",
+        "z": "js_bcm2_tab",
+        "name": "Escrever 500 em 0x9528",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "500",
+        "payloadType": "num",
+        "x": 170,
+        "y": 300,
+        "wires": [
+            [
+                "js_bcm2_fn_write"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_fn_write",
+        "type": "function",
+        "z": "js_bcm2_tab",
+        "name": "Validar + montar escrita",
+        "func": "\n// ---- Validação estrita (não remova: protege contra injeção de argumentos) ----\nconst entrada = (msg.payload && typeof msg.payload === \"object\" && !Array.isArray(msg.payload))\n    ? msg.payload\n    : {};\nconst pegar = (chave, padrao) => {\n    if (entrada[chave] !== undefined) return entrada[chave];\n    if (msg[chave] !== undefined) return msg[chave];\n    return padrao;\n};\nconst texto = (valor) => String(valor).trim();\nconst inteiro = (valor, minimo, maximo) => {\n    const t = texto(valor);\n    if (!/^-?\\d+$/.test(t)) return null;\n    const n = Number(t);\n    return (Number.isInteger(n) && n >= minimo && n <= maximo) ? n : null;\n};\n\nconst ip = texto(pegar(\"ip\", \"10.128.19.233\"));\nif (!/^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(ip) || ip.split(\".\").some((p) => Number(p) > 255)) {\n    node.warn(\"IP inválido. Use IPv4 numérico (ex.: 10.128.19.233).\");\n    return null;\n}\nconst porta = inteiro(pegar(\"port\", 501), 1, 65535);\nconst id = inteiro(pegar(\"id\", 1), 1, 126);\nconst protocolo = texto(pegar(\"protocol\", \"tcp\")).toLowerCase();\nif (![\"tcp\", \"udp\"].includes(protocolo)) {\n    node.warn(\"protocol deve ser tcp ou udp.\");\n    return null;\n}\nconst tipos = [\"word\", \"words\", \"bytes\", \"char\", \"port\", \"eeprom\", \"isi\"];\nconst tipo = texto(pegar(\"type\", \"words\"));\nif (!tipos.includes(tipo)) {\n    node.warn(\"type inválido.\");\n    return null;\n}\nconst endereco = texto(pegar(\"addr\", \"0x9528\"));\nif (!/^(?:0x[0-9a-fA-F]{1,4}|\\d{1,5})$/.test(endereco)) {\n    node.warn(\"addr inválido (use decimal ou 0x...).\");\n    return null;\n}\nconst addrNum = endereco.toLowerCase().startsWith(\"0x\")\n    ? parseInt(endereco.slice(2), 16)\n    : parseInt(endereco, 10);\nif (!Number.isInteger(addrNum) || addrNum < 0 || addrNum > 65535 || (tipo === \"port\" && addrNum > 255)) {\n    node.warn(\"addr fora da faixa permitida.\");\n    return null;\n}\nconst maxCount = { words: 124, bytes: 248, eeprom: 248, isi: 248 }[tipo] || 1;\nconst count = inteiro(pegar(\"count\", tipo === \"words\" ? 4 : 1), 1, maxCount);\nconst timeout = Number(texto(pegar(\"timeout\", 2)));\nconst retries = inteiro(pegar(\"retries\", 2), 0, 10);\nif (porta === null || id === null || count === null || retries === null\n    || !Number.isFinite(timeout) || timeout < 0.1 || timeout > 60) {\n    node.warn(\"port/id/count/timeout/retries inválidos.\");\n    return null;\n}\nconst argsBase = [\n    \"--ip\", ip, \"--port\", String(porta), \"--id\", String(id),\n    \"--type\", tipo, \"--addr\", endereco, \"--count\", String(count),\n    \"--timeout\", String(timeout), \"--retries\", String(retries),\n    \"--json\", \"--redact\",\n];\nif (protocolo === \"udp\") {\n    argsBase.push(\"--udp\");\n}\n\n// ---- Valores de escrita (somente inteiros, sem sinal) ----\nconst brutos = (entrada.values !== undefined)\n    ? entrada.values\n    : (msg.values !== undefined ? msg.values : (typeof msg.payload === \"object\" ? undefined : msg.payload));\nif (brutos === undefined || brutos === null || (Array.isArray(brutos) && brutos.length === 0)) {\n    node.warn(\"Informe o(s) valor(es) em msg.values ou msg.payload.\");\n    return null;\n}\nconst lista = (Array.isArray(brutos) ? brutos : [brutos]).map(texto);\nif (lista.length > maxCount) {\n    node.warn(\"Quantidade de valores acima do limite para o tipo \" + tipo + \".\");\n    return null;\n}\nconst maxValor = (tipo === \"words\" || tipo === \"word\") ? 65535 : 255;\nconst valores = [];\nfor (const item of lista) {\n    if (!/^(?:0x[0-9a-fA-F]+|\\d{1,5})$/.test(item)) {\n        node.warn(\"Valor inválido: \" + item);\n        return null;\n    }\n    const numero = item.toLowerCase().startsWith(\"0x\")\n        ? parseInt(item.slice(2), 16)\n        : parseInt(item, 10);\n    if (!Number.isInteger(numero) || numero < 0 || numero > maxValor) {\n        node.warn(\"Valor fora de 0..\" + maxValor + \": \" + item);\n        return null;\n    }\n    valores.push(String(numero));\n}\n\nargsBase.push(\"--write\", \"--values\", valores.join(\" \"));\nmsg.payload = argsBase.join(\" \");\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 300,
+        "wires": [
+            [
+                "js_bcm2_exec_write"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_exec_write",
+        "type": "exec",
+        "z": "js_bcm2_tab",
+        "command": "node \"D:\\GitHub\\BCM2_Protocol\\nova_versao\\NodeJs\\ler_clp.js\"",
+        "addpay": "payload",
+        "append": "",
+        "useSpawn": "true",
+        "timer": "30",
+        "winHide": true,
+        "oldrc": false,
+        "name": "ler_clp.js (Escrita)",
+        "x": 700,
+        "y": 300,
+        "wires": [
+            [
+                "js_bcm2_json_write"
+            ],
+            [
+                "js_bcm2_debug_write_stderr"
+            ],
+            [
+                "js_bcm2_sw_write_rc"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_json_write",
+        "type": "json",
+        "z": "js_bcm2_tab",
+        "name": "Parse JSON",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 900,
+        "y": 280,
+        "wires": [
+            [
+                "js_bcm2_sw_write_ok"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_sw_write_ok",
+        "type": "switch",
+        "z": "js_bcm2_tab",
+        "name": "ok == true?",
+        "property": "payload.ok",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "true"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": true,
+        "repair": false,
+        "outputs": 2,
+        "x": 1080,
+        "y": 280,
+        "wires": [
+            [
+                "js_bcm2_debug_write_ok"
+            ],
+            [
+                "js_bcm2_debug_write_error"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_debug_write_ok",
+        "type": "debug",
+        "z": "js_bcm2_tab",
+        "name": "Escrita OK",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.results[0]",
+        "targetType": "msg",
+        "x": 1290,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "js_bcm2_debug_write_error",
+        "type": "debug",
+        "z": "js_bcm2_tab",
+        "name": "Erro Escrita CLP",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.error",
+        "targetType": "msg",
+        "x": 1290,
+        "y": 320,
+        "wires": []
+    },
+    {
+        "id": "js_bcm2_debug_write_stderr",
+        "type": "debug",
+        "z": "js_bcm2_tab",
+        "name": "Stderr Escrita",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 910,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "js_bcm2_sw_write_rc",
+        "type": "switch",
+        "z": "js_bcm2_tab",
+        "name": "exit code",
+        "property": "payload",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "0"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": false,
+        "repair": false,
+        "outputs": 2,
+        "x": 900,
+        "y": 380,
+        "wires": [
+            [
+                "js_bcm2_debug_write_rc_ok"
+            ],
+            [
+                "js_bcm2_debug_write_rc_err"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_debug_write_rc_ok",
+        "type": "debug",
+        "z": "js_bcm2_tab",
+        "name": "Escrita rc=0",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 1110,
+        "y": 370,
+        "wires": []
+    },
+    {
+        "id": "js_bcm2_debug_write_rc_err",
+        "type": "debug",
+        "z": "js_bcm2_tab",
+        "name": "Escrita rc != 0",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 1110,
+        "y": 410,
+        "wires": []
+    },
+    {
+        "id": "js_bcm2_inj_clock",
+        "type": "inject",
+        "z": "js_bcm2_tab",
+        "name": "Sincronizar Relógio CLP",
+        "props": [
+            {
+                "p": "payload"
+            }
+        ],
+        "repeat": "",
+        "crontab": "",
+        "once": false,
+        "onceDelay": 0.1,
+        "topic": "",
+        "payload": "",
+        "payloadType": "date",
+        "x": 170,
+        "y": 480,
+        "wires": [
+            [
+                "js_bcm2_fn_clock"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_fn_clock",
+        "type": "function",
+        "z": "js_bcm2_tab",
+        "name": "Validar + montar relógio",
+        "func": "\n// ---- Validação estrita (não remova: protege contra injeção de argumentos) ----\nconst entrada = (msg.payload && typeof msg.payload === \"object\" && !Array.isArray(msg.payload))\n    ? msg.payload\n    : {};\nconst pegar = (chave, padrao) => {\n    if (entrada[chave] !== undefined) return entrada[chave];\n    if (msg[chave] !== undefined) return msg[chave];\n    return padrao;\n};\nconst texto = (valor) => String(valor).trim();\nconst inteiro = (valor, minimo, maximo) => {\n    const t = texto(valor);\n    if (!/^-?\\d+$/.test(t)) return null;\n    const n = Number(t);\n    return (Number.isInteger(n) && n >= minimo && n <= maximo) ? n : null;\n};\n\nconst ip = texto(pegar(\"ip\", \"10.128.19.233\"));\nif (!/^(?:\\d{1,3}\\.){3}\\d{1,3}$/.test(ip) || ip.split(\".\").some((p) => Number(p) > 255)) {\n    node.warn(\"IP inválido. Use IPv4 numérico (ex.: 10.128.19.233).\");\n    return null;\n}\nconst porta = inteiro(pegar(\"port\", 501), 1, 65535);\nconst id = inteiro(pegar(\"id\", 1), 1, 126);\nconst protocolo = texto(pegar(\"protocol\", \"tcp\")).toLowerCase();\nif (![\"tcp\", \"udp\"].includes(protocolo)) {\n    node.warn(\"protocol deve ser tcp ou udp.\");\n    return null;\n}\nconst tipos = [\"word\", \"words\", \"bytes\", \"char\", \"port\", \"eeprom\", \"isi\"];\nconst tipo = texto(pegar(\"type\", \"words\"));\nif (!tipos.includes(tipo)) {\n    node.warn(\"type inválido.\");\n    return null;\n}\nconst endereco = texto(pegar(\"addr\", \"0x9528\"));\nif (!/^(?:0x[0-9a-fA-F]{1,4}|\\d{1,5})$/.test(endereco)) {\n    node.warn(\"addr inválido (use decimal ou 0x...).\");\n    return null;\n}\nconst addrNum = endereco.toLowerCase().startsWith(\"0x\")\n    ? parseInt(endereco.slice(2), 16)\n    : parseInt(endereco, 10);\nif (!Number.isInteger(addrNum) || addrNum < 0 || addrNum > 65535 || (tipo === \"port\" && addrNum > 255)) {\n    node.warn(\"addr fora da faixa permitida.\");\n    return null;\n}\nconst maxCount = { words: 124, bytes: 248, eeprom: 248, isi: 248 }[tipo] || 1;\nconst count = inteiro(pegar(\"count\", tipo === \"words\" ? 4 : 1), 1, maxCount);\nconst timeout = Number(texto(pegar(\"timeout\", 2)));\nconst retries = inteiro(pegar(\"retries\", 2), 0, 10);\nif (porta === null || id === null || count === null || retries === null\n    || !Number.isFinite(timeout) || timeout < 0.1 || timeout > 60) {\n    node.warn(\"port/id/count/timeout/retries inválidos.\");\n    return null;\n}\nconst argsBase = [\n    \"--ip\", ip, \"--port\", String(porta), \"--id\", String(id),\n    \"--type\", tipo, \"--addr\", endereco, \"--count\", String(count),\n    \"--timeout\", String(timeout), \"--retries\", String(retries),\n    \"--json\", \"--redact\",\n];\nif (protocolo === \"udp\") {\n    argsBase.push(\"--udp\");\n}\n\nargsBase.push(\"--write\", \"--type\", \"clock\");\nmsg.payload = argsBase.join(\" \");\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 430,
+        "y": 480,
+        "wires": [
+            [
+                "js_bcm2_exec_clock"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_exec_clock",
+        "type": "exec",
+        "z": "js_bcm2_tab",
+        "command": "node \"D:\\GitHub\\BCM2_Protocol\\nova_versao\\NodeJs\\ler_clp.js\"",
+        "addpay": "payload",
+        "append": "",
+        "useSpawn": "true",
+        "timer": "30",
+        "winHide": true,
+        "oldrc": false,
+        "name": "ler_clp.js (Relógio)",
+        "x": 700,
+        "y": 480,
+        "wires": [
+            [
+                "js_bcm2_json_clock"
+            ],
+            [
+                "js_bcm2_debug_clock_stderr"
+            ],
+            [
+                "js_bcm2_sw_clock_rc"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_json_clock",
+        "type": "json",
+        "z": "js_bcm2_tab",
+        "name": "Parse JSON",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 900,
+        "y": 460,
+        "wires": [
+            [
+                "js_bcm2_sw_clock_ok"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_sw_clock_ok",
+        "type": "switch",
+        "z": "js_bcm2_tab",
+        "name": "ok == true?",
+        "property": "payload.ok",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "true"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": true,
+        "repair": false,
+        "outputs": 2,
+        "x": 1080,
+        "y": 460,
+        "wires": [
+            [
+                "js_bcm2_debug_clock_ok"
+            ],
+            [
+                "js_bcm2_debug_clock_error"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_debug_clock_ok",
+        "type": "debug",
+        "z": "js_bcm2_tab",
+        "name": "Relógio sincronizado",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.results[0]",
+        "targetType": "msg",
+        "x": 1300,
+        "y": 440,
+        "wires": []
+    },
+    {
+        "id": "js_bcm2_debug_clock_error",
+        "type": "debug",
+        "z": "js_bcm2_tab",
+        "name": "Erro Relógio",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload.error",
+        "targetType": "msg",
+        "x": 1290,
+        "y": 500,
+        "wires": []
+    },
+    {
+        "id": "js_bcm2_debug_clock_stderr",
+        "type": "debug",
+        "z": "js_bcm2_tab",
+        "name": "Stderr Relógio",
+        "active": false,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 910,
+        "y": 520,
+        "wires": []
+    },
+    {
+        "id": "js_bcm2_sw_clock_rc",
+        "type": "switch",
+        "z": "js_bcm2_tab",
+        "name": "exit code",
+        "property": "payload",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "0"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": false,
+        "repair": false,
+        "outputs": 2,
+        "x": 900,
+        "y": 560,
+        "wires": [
+            [],
+            [
+                "js_bcm2_debug_clock_rc_err"
+            ]
+        ]
+    },
+    {
+        "id": "js_bcm2_debug_clock_rc_err",
+        "type": "debug",
+        "z": "js_bcm2_tab",
+        "name": "Relógio rc != 0",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "x": 1110,
+        "y": 580,
+        "wires": []
+    }
+]

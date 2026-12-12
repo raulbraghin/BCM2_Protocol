@@ -1,0 +1,19 @@
+{
+  "name": "bcm2-master-slave-js",
+  "version": "2.0.0",
+  "description": "Cliente Node.js para o protocolo BCM2 Mestre-Escravo (versão corrigida)",
+  "main": "bcm2_plc.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node ler_clp.js",
+    "test": "node --test test/bcm2.test.js test/fluxo.test.js",
+    "fluxos": "node ../ferramentas/gerar_fluxos.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "optionalDependencies": {
+    "serialport": "^12.0.0"
+  },
+  "license": "MIT"
+}

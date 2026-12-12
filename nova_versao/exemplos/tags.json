@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "observacao": "Exemplo de tabela de tags. Copie, ajuste os endereços da sua planta e use --tags arquivo.json --tag nome.",
+  "tags": {
+    "setpoint_nivel": {
+      "plc_id": 1,
+      "type": "word",
+      "address": "0x9528",
+      "access": "rw",
+      "min": 0,
+      "max": 1000
+    },
+    "medidas_processo": {
+      "plc_id": 1,
+      "type": "words",
+      "address": "0x9600",
+      "count": 4,
+      "access": "r"
+    },
+    "saida_digital_1": {
+      "plc_id": 1,
+      "type": "port",
+      "address": "1",
+      "access": "rw"
+    }
+  }
+}

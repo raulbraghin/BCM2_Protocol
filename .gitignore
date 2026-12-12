@@ -1,0 +1,32 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Node
+node_modules/
+npm-debug.log*
+package-lock.json
+
+# Ambiente / segredos
+.env
+.env.*
+*.token
+*.key
+*.pem
+
+# Dados operacionais da planta (nao versionar)
+# Projetos SCADA, programas de CLP, planilhas de memoria, banco de dados e DLLs.
+/Programas BCM/
+/Elipse/
+
+# Artefatos locais
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
