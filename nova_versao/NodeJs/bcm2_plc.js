@@ -205,14 +205,18 @@ function decodeFrame(frame) {
         );
     }
 
-    const func = body[0];
+    const rawFunc = body[0];
     const plcAddr = body[1];
-    if ((func & 0x40) !== 0) {
+    if ((rawFunc & 0x40) !== 0) {
         throw new BCM2ProtocolError(
-            `CLP ${plcAddr} retornou erro na função 0x${func.toString(16).toUpperCase().padStart(2, "0")}`,
-            func,
+            `CLP ${plcAddr} retornou erro na função 0x${rawFunc.toString(16).toUpperCase().padStart(2, "0")}`,
+            rawFunc,
         );
     }
+    // Nas respostas reais o CLP seta o bit 0x20 no código da função
+    // (ex.: requisição 0x05 -> resposta 0x25). Retira o flag para comparar
+    // com a função canônica; o eco sem o bit também continua aceito.
+    const func = rawFunc & 0xDF;
     return { func, plcAddr, data: body.subarray(2) };
 }
 

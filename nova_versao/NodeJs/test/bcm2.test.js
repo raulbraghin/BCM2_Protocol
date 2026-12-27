@@ -160,6 +160,18 @@ test("readWord envia o quadro correto e devolve o valor", async () => {
     assert.equal(transport.sent[0].toString("hex").toUpperCase(), "056404030128958FCF");
 });
 
+test("resposta real com flag 0x20 na funcao e aceita", async () => {
+    const transport = new FakeTransport(() => responseFrame(0x23, 1, [0x2F, 0x00]));
+    const client = new BCM2Client(transport);
+    assert.equal(await client.readWord(1, 4722), 47);
+
+    const blockTransport = new FakeTransport(
+        () => responseFrame(0x25, 1, [0x2F, 0x00, 0x14, 0x00]),
+    );
+    const blockClient = new BCM2Client(blockTransport);
+    assert.deepEqual(await blockClient.readRamWords(1, 4722, 2), [47, 20]);
+});
+
 test("resposta com outro PLC e retentada e falha no limite", async () => {
     const transport = new FakeTransport(() => responseFrame(0x03, 2, [0x00, 0x00]));
     const client = new BCM2Client(transport, { retries: 1 });

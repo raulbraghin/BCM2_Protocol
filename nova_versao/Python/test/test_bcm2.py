@@ -152,6 +152,18 @@ class ClienteTests(unittest.TestCase):
             transporte.sent[0].hex().upper(), "056404030128958FCF"
         )
 
+    def test_resposta_com_flag_0x20(self) -> None:
+        # CLPs reais respondem com a função da requisição OR 0x20 (ex.: 0x23/0x25).
+        transporte = FakeTransport(lambda *_: response_frame(0x23, 1, b"\x2f\x00"))
+        cliente = BCM2Client(transporte)
+        self.assertEqual(cliente.read_word(1, 4722), 47)
+
+        transporte_bloco = FakeTransport(
+            lambda *_: response_frame(0x25, 1, b"\x2f\x00\x14\x00")
+        )
+        cliente_bloco = BCM2Client(transporte_bloco)
+        self.assertEqual(cliente_bloco.read_ram_words(1, 4722, 2), [47, 20])
+
     def test_resposta_de_outro_plc(self) -> None:
         transporte = FakeTransport(lambda *_: response_frame(0x03, 2, b"\x00\x00"))
         cliente = BCM2Client(transporte, retries=1)

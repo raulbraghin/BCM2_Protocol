@@ -23,15 +23,28 @@ import sys
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
-from Python.bcm2_plc import (
-    BCM2Client,
-    BCM2CrcError,
-    BCM2Error,
-    BCM2ProtocolError,
-    BCM2TimeoutError,
-    TcpTransport,
-    UdpTransport,
-)
+try:
+    from Python.bcm2_plc import (
+        BCM2Client,
+        BCM2CrcError,
+        BCM2Error,
+        BCM2ProtocolError,
+        BCM2TimeoutError,
+        TcpTransport,
+        UdpTransport,
+    )
+except ModuleNotFoundError:
+    # Permite executar diretamente de dentro de original\Python:
+    #   python ler_clp.py ...
+    from bcm2_plc import (
+        BCM2Client,
+        BCM2CrcError,
+        BCM2Error,
+        BCM2ProtocolError,
+        BCM2TimeoutError,
+        TcpTransport,
+        UdpTransport,
+    )
 
 DEFAULT_IP = "10.128.19.233"
 DEFAULT_PORT = 501

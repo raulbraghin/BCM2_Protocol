@@ -38,34 +38,26 @@ for _stream in (sys.stdout, sys.stderr):
     except (AttributeError, ValueError):  # pragma: no cover
         pass
 
-try:  # execução direta: python ler_clp.py
-    from bcm2_plc import (
-        BCM2Client,
-        BCM2CrcError,
-        BCM2Error,
-        BCM2ProtocolError,
-        BCM2ResponseMismatchError,
-        BCM2TimeoutError,
-        BCM2WriteDeniedError,
-        MAX_BLOCK_BYTES,
-        MAX_BLOCK_WORDS,
-        TcpTransport,
-        UdpTransport,
-    )
-except ImportError:  # execução como pacote: python -m Python.ler_clp
-    from .bcm2_plc import (  # type: ignore[no-redef]
-        BCM2Client,
-        BCM2CrcError,
-        BCM2Error,
-        BCM2ProtocolError,
-        BCM2ResponseMismatchError,
-        BCM2TimeoutError,
-        BCM2WriteDeniedError,
-        MAX_BLOCK_BYTES,
-        MAX_BLOCK_WORDS,
-        TcpTransport,
-        UdpTransport,
-    )
+# Garante que a pasta deste arquivo esteja no sys.path tanto na execução
+# direta (`python ler_clp.py`, de qualquer diretório) quanto como pacote
+# (`python -m Python.ler_clp`, a partir de nova_versao/).
+_SCRIPT_DIR = Path(__file__).resolve().parent
+if str(_SCRIPT_DIR) not in sys.path:
+    sys.path.insert(0, str(_SCRIPT_DIR))
+
+from bcm2_plc import (
+    BCM2Client,
+    BCM2CrcError,
+    BCM2Error,
+    BCM2ProtocolError,
+    BCM2ResponseMismatchError,
+    BCM2TimeoutError,
+    BCM2WriteDeniedError,
+    MAX_BLOCK_BYTES,
+    MAX_BLOCK_WORDS,
+    TcpTransport,
+    UdpTransport,
+)
 
 
 SCHEMA_VERSION = 1

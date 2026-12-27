@@ -179,12 +179,17 @@ def decode_frame(frame: bytes) -> Tuple[int, int, bytes]:
             f"CRC inválido: recebido 0x{expected_crc:04X}, esperado 0x{computed_crc:04X}"
         )
 
-    func = body[0]
+    raw_func = body[0]
     plc_addr = body[1]
-    if func & 0x40:
+    if raw_func & 0x40:
         raise BCM2ProtocolError(
-            f"CLP {plc_addr} retornou erro na função 0x{func:02X}", status_code=func
+            f"CLP {plc_addr} retornou erro na função 0x{raw_func:02X}",
+            status_code=raw_func,
         )
+    # Nas respostas reais o CLP seta o bit 0x20 no código da função
+    # (ex.: requisição 0x05 -> resposta 0x25). Retira o flag para comparar
+    # com a função canônica; o eco sem o bit também continua aceito.
+    func = raw_func & 0xDF
     return func, plc_addr, body[2:]
 
 
